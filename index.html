@@ -51,6 +51,10 @@ td button{display:grid;place-items:center;width:100%;min-height:54px}.now>*{back
 tfoot th,tfoot td{font-size:14px;color:var(--soft);padding:12px 0}tfoot th{text-align:left;padding-left:16px}
 #add{text-align:center;margin-top:20px}#addb{background:var(--blue);color:#fff;font-weight:600;min-height:50px;padding:0 24px;border-radius:25px}#how{background:var(--card);border-radius:24px;padding:16px 18px;margin-top:12px;text-align:left}#how ol{margin:8px 0 0;padding-left:1.3em}#how li{margin:6px 0}
 .w .v{text-wrap:balance}.w .v.m{font-size:26px}.w .v.s{font-size:20px;line-height:1.4}.apps{grid-template-columns:repeat(2,128px);justify-content:center;gap:20px 24px}.app .ic{width:104px;height:104px;font-size:32px}.ic svg{width:78px;height:78px}#sum div{grid-template-columns:2.6em minmax(0,1fr) auto}#src{font-size:13px;color:var(--soft);text-align:center;margin-top:18px}tbody th:nth-child(2){overflow-wrap:anywhere}
+.app[aria-disabled=true]{color:var(--soft)}.app[aria-disabled=true] .ic{background:color-mix(in srgb,var(--k) 38%,#1c1c1e);color:#ffffffa6;box-shadow:none}[aria-disabled=true]{cursor:default}.app[aria-disabled=true]:active{transform:none}td [aria-disabled=true] .c{border-color:#48484a}td [aria-disabled=true][aria-pressed=true] .c{border-color:var(--k);opacity:.6}td [aria-disabled=true][aria-pressed=false] .c{border-style:dotted}
+#own{font-size:14px;color:var(--soft);text-align:center;margin-top:16px}#own button{min-height:44px;padding:0 10px;color:var(--blue);font-weight:600}
+#who{margin:auto;width:min(330px,calc(100vw - 40px));border:0;border-radius:24px;padding:22px 18px 18px;background:#2c2c2e;color:#fff;text-align:center}#who::backdrop{background:#000a}#who h2{font-size:21px}#who p{margin:10px 0 18px;font-size:16px;color:#c7c7cc}#who div{display:grid;grid-template-columns:1fr 1fr;gap:10px}#who button{padding:0 6px}
+#toast{position:fixed;text-align:center;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:#f2f2f7;color:#111;font-size:16px;font-weight:600;padding:13px 18px;border-radius:18px;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none;z-index:9}#toast.on{opacity:1;visibility:visible}
 </style>
 </head>
 <body>
@@ -64,7 +68,10 @@ tfoot th,tfoot td{font-size:14px;color:var(--soft);padding:12px 0}tfoot th{text-
 <div id="month"></div>
 <div id="add"><button id="addb">휴대폰에 아이콘 만들기</button><div id="how" hidden></div></div>
 <p id="src">읽는 순서: <a href="https://www.youtube.com/@생터성경사역원" target="_blank" rel="noopener">생터성경사역원</a> 1년1독 어? 성경!</p>
+<p id="own"></p>
 </main>
+<dialog id="who" aria-labelledby="whoT"><h2 id="whoT"></h2><p>앞으로 이 휴대폰에서는 이 이름만 체크됩니다.</p><div><button id="whoN" class="sub">다시 고르기</button><button id="whoY" class="go">네, 맞습니다</button></div></dialog>
+<div id="toast" role="status"></div>
 <script>
 {let k=new URLSearchParams(location.search).get('k');try{if(k)localStorage.setItem('eo-k',k);else k=localStorage.getItem('eo-k')}catch{}
 if(/^[\w-]{40,120}$/.test(k||''))self.API='https://script.google.com/macros/s/'+k+'/exec'}
@@ -99,8 +106,13 @@ const med=d=>P.map((p,w)=>[w,docs['m-'+d]?.w?.[mid(w)]]).filter(a=>a[1]);
 const ml=d=>med(d).map(([w,t])=>`<p style="--k:${P[w][2]}"><b>${P[w][0]}</b><span>${esc(t)}</span></p>`).join('');
 let me=-1,mday='',mopen='';try{me=+(localStorage.getItem('eo-me')??-1)}catch{}
 function drawMed(){$('medL').innerHTML=ml(today)||'<p class="n" style="display:block;text-align:center">아직 올라온 묵상이 없습니다.</p>';$('medB').disabled=!ready;$('medB').textContent=me<0?'묵상 쓰기':P[me][0]+(docs['m-'+today]?.w?.[mid(me)]?' 묵상 고치기':' 묵상 쓰기')}
+// 이 휴대폰 주인. 다른 사람 칸은 보기만 된다. w=는 카톡에서 크롬으로 넘어올 때 고른 이름을 이어 주는 값이다.
+let own=-1,say=0;try{const q=new URLSearchParams(location.search),v=q.get('w');if(v!==null){if(localStorage.getItem('eo-own')===null&&/^\d$/.test(v))localStorage.setItem('eo-own',v);q.delete('w');history.replaceState(null,'',location.pathname+'?'+q+location.hash)}own=+(localStorage.getItem('eo-own')??-1)}catch{}
+if(!P[own])own=-1;me=own;
+const tell=t=>{$('toast').textContent=t;$('toast').className='on';clearTimeout(say);say=setTimeout(()=>$('toast').className='',3200)};
+function choose(w){$('whoT').textContent=P[w][0]+' 님이 맞습니까?';$('whoY').dataset.own=w;$('who').showModal()}
 const mine=w=>{me=w;try{localStorage.setItem('eo-me',w)}catch{}};
-function pick(w,ch){me=w;ch=ch||w<0;$('medW').innerHTML=ch?'누가 쓰시나요? 이름을 눌러 주세요.':`<span style="--k:${P[w][2]}"><b>${P[w][0]}</b>이름으로 올립니다</span><button id="medG">이름 바꾸기</button>`;$('medN').hidden=!ch;$('medN').innerHTML=P.map((p,i)=>`<button data-me="${i}" style="--k:${p[2]}" aria-pressed="${i===w}">${p[0]}</button>`).join('');
+function pick(w,ch){me=w;ch=ch||w<0;$('medW').innerHTML=ch?'누가 쓰시나요? 이름을 눌러 주세요.':`<span style="--k:${P[w][2]}"><b>${P[w][0]}</b>이름으로 올립니다</span>`;$('medN').hidden=!ch;$('medN').innerHTML=P.map((p,i)=>`<button data-me="${i}" style="--k:${p[2]}" aria-pressed="${i===w}">${p[0]}</button>`).join('');
   const t=w>=0&&docs['m-'+mday]?.w?.[mid(w)]||'',v=$('medT');if(!v.value||v.dataset.old===v.value)v.value=t;v.dataset.old=t;$('medD').hidden=!t;$('medC').textContent=v.value.length+'/100'}
 function edit(on){$('medE').hidden=!on;$('medB').hidden=on;if(on){mday=today;$('medT').value='';pick(me);if(me>=0)$('medT').focus({preventScroll:true});$('med').scrollIntoView({block:'center'})}else drawMed()}
 function post(t){
@@ -112,15 +124,15 @@ function post(t){
 }
 function draw(){
   const f=document.activeElement?.id,dis=ready?'':' disabled',q=plan(today);
-  const btn=(d,w,id,txt,say)=>`<button id="${id}-${w}"${txt?' class="app"':''} style="--k:${P[w][2]}" data-day="${d}" data-w="${w}" aria-pressed="${done(plan(d),w)}" aria-label="${P[w][0]}, ${say}"${dis}>${txt?`<span class="ic">${txt}<span class="c"></span></span>`:'<span class="c"></span>'}</button>`;
-  $('today').innerHTML=`<div class="w"><p class="d">오늘, ${+today.slice(5,7)}월 ${+today.slice(8)}일 ${WD[wd(today)]}요일</p>`+(q?`<p class="v${q.t.length>34?' s':q.t.length>15?' m':''}">${q.t.replace(/([가-힣]) (?=\d)/g,'$1&nbsp;')}</p><p class="d">365일 중 ${q.n}일째</p></div><p class="ask">다 읽었으면 내 아이콘을 누르세요</p><div class="apps">${P.map((p,w)=>btn(today,w,'t',p[0],'오늘 분량 다 읽음')).join('')}<a class="app" style="--k:#6b4a2b" href="${'https:'+'/'+'/youtu.be/'+q.v}" target="_blank" rel="noopener" aria-label="오늘 분량 유튜브 영상 보기"><span class="ic"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 30C41 23 29 22 18 24v46c11-2 23-1 32 6 9-7 21-8 32-6V24c-11-2-23-1-32 6z" fill="#fff"/><path d="M50 30v46" stroke="#6b4a2b" stroke-width="3"/><rect x="29" y="35" width="42" height="30" rx="9" fill="#f00"/><path d="M45 42v16l14-8z" fill="#fff"/></svg></span></a></div>`:'<p class="v">오늘은 읽을 분량이 없습니다.</p></div>');
-  drawMed();
+  const btn=(d,w,id,txt,say)=>`<button id="${id}-${w}"${txt?' class="app"':''} style="--k:${P[w][2]}"${own>=0&&w!==own?' aria-disabled="true"':''} data-day="${d}" data-w="${w}" aria-pressed="${done(plan(d),w)}" aria-label="${P[w][0]}, ${say}"${dis}>${txt?`<span class="ic">${txt}<span class="c"></span></span>`:'<span class="c"></span>'}</button>`;
+  $('today').innerHTML=`<div class="w"><p class="d">오늘, ${+today.slice(5,7)}월 ${+today.slice(8)}일 ${WD[wd(today)]}요일</p>`+(q?`<p class="v${q.t.length>34?' s':q.t.length>15?' m':''}">${q.t.replace(/([가-힣]) (?=\d)/g,'$1&nbsp;')}</p><p class="d">365일 중 ${q.n}일째</p></div><p class="ask">${own<0?'처음 한 번, 내 이름을 골라 주세요':'다 읽었으면 내 아이콘을 누르세요'}</p><div class="apps">${P.map((p,w)=>btn(today,w,'t',p[0],'오늘 분량 다 읽음')).join('')}<a class="app" style="--k:#6b4a2b" href="${'https:'+'/'+'/youtu.be/'+q.v}" target="_blank" rel="noopener" aria-label="오늘 분량 유튜브 영상 보기"><span class="ic"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 30C41 23 29 22 18 24v46c11-2 23-1 32 6 9-7 21-8 32-6V24c-11-2-23-1-32 6z" fill="#fff"/><path d="M50 30v46" stroke="#6b4a2b" stroke-width="3"/><rect x="29" y="35" width="42" height="30" rx="9" fill="#f00"/><path d="M45 42v16l14-8z" fill="#fff"/></svg></span></a></div>`:'<p class="v">오늘은 읽을 분량이 없습니다.</p></div>');
+  drawMed();$('own').innerHTML=own<0?'':`이 휴대폰은 <b>${P[own][0]}</b> 님 것입니다.<button id="ownX">이름 바꾸기</button>`;
   $('sum').innerHTML='<h2>지금까지 읽은 날</h2>'+P.map((p,w)=>{const a=C.reduce((t,_,x)=>t+has(x,w),0),k=a/365*100;return`<div style="--k:${p[2]}"><b>${p[0]}</b><i style="--p:${k}%"></i><span>${a}일 ${a===365?100:Math.floor(k*10)/10}%</span></div>`}).join('')+'<p class="n" style="margin:10px 0 0">365일을 다 읽으면 성경 일독입니다.</p>';
   const[y,m]=mon.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate(),sum=P.map(()=>0);let rows='';
   for(let i=1;i<=n;i++){const d=mon+'-'+p2(i),r=plan(d);if(!r?.xs.length)continue;P.forEach((_,w)=>sum[w]+=done(r,w));
     rows+=`<tr${d===today?' class="now"':''}><th scope="row">${i}<small${wd(d)===0?' class="sun"':''}>${WD[wd(d)]}</small></th><th>${r.t}<small>${r.n}일째</small>${med(d).length?`<button class="mb" data-med="${d}" aria-expanded="${mopen===d}">묵상 ${med(d).length}</button>`:''}</th>${P.map((_,w)=>`<td>${btn(d,w,'d'+i,'',i+'일 분량 다 읽음')}</td>`).join('')}</tr>${mopen===d?`<tr class="mr"><td colspan="${P.length+2}" class="ml">${ml(d)}</td></tr>`:''}`}
   $('month').innerHTML=`<div class="nav"><button id="mp" aria-label="지난달">‹</button><h2>${y}년 ${m}월</h2><button id="mn" aria-label="다음 달">›</button></div>
-  <p class="n">${!rows?'이 달은 읽기 계획이 없습니다.':'다 읽은 날은 이름 아래 동그라미를 눌러 주세요.'}</p>
+  <p class="n">${!rows?'이 달은 읽기 계획이 없습니다.':'다 읽은 날은 내 이름 아래 동그라미를 눌러 주세요.'}</p>
   ${rows?`<table><thead><tr><th scope="col">날짜</th><th scope="col">말씀</th>${P.map(p=>`<th scope="col">${p[0]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2" scope="row">다 읽은 날</th>${sum.map(a=>`<td>${a}일</td>`).join('')}</tr></tfoot></table>`:''}`;
   if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true});
 }
@@ -157,9 +169,10 @@ async function gsync(){
   if(gq.length||gm!==mon)gsync();
 }
 function toggle(d,w){
+  if(!ready)return;if(own<0)return choose(w);if(w!==own)return tell('다른 분 칸은 본인 휴대폰에서만 체크됩니다.');
   const q=plan(d);if(!ready||!q)return;const on=!done(q,w),ch={};
-  // 오늘 분량을 체크한 사람을 묵상 쓰는 사람으로 안다.
-  if(on&&d===today){mine(w);if(!$('medE').hidden)pick(w)}
+  
+  
   for(const x of q.xs){const[b,c]=C[x],k=bid(b,w),o=ch[k]??={c:{...docs[k]?.c},add:{},del:[]};
     if(on){if(!o.c[c])o.add[c]=o.c[c]=today}else{delete o.c[c];o.del.push(String(c))}}
   for(const k in ch){const{c,add,del}=ch[k];docs[k]={c};if(mode==='gas')gq.push({k,add,del});if(mode==='db'){pend[k]={c};push(k)}}
@@ -191,7 +204,9 @@ async function start(d){
 }
 const move=k=>{const[y,m]=mon.split('-').map(Number);mon=new Date(Date.UTC(y,m-1+k,1)).toISOString().slice(0,7);draw();if(gas)gsync()};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
-  if(t.dataset.med){mopen=mopen===t.dataset.med?'':t.dataset.med;draw()}else if(t.dataset.me)pick(+t.dataset.me);else if(t.id==='medG')pick(me,true);else if(t.id==='medB')edit(true);else if(t.id==='medX')edit(false);else if(t.id==='medS')post($('medT').value);else if(t.id==='medD')post('');
+  if(t.dataset.med){mopen=mopen===t.dataset.med?'':t.dataset.med;draw()}else if(t.dataset.me)pick(+t.dataset.me);else if(t.id==='medB'){if(own<0){tell('먼저 위에서 내 이름을 골라 주세요.');$('today').scrollIntoView({block:'start'})}else edit(true)}
+  else if(t.dataset.own){own=me=+t.dataset.own;try{localStorage.setItem('eo-own',own)}catch{}$('who').close();draw();tell(P[own][0]+' 님으로 정했습니다.')}else if(t.id==='whoN')$('who').close()
+  else if(t.id==='ownX'){if(!$('medE').hidden)edit(false);own=me=-1;try{localStorage.removeItem('eo-own')}catch{}draw();$('today').scrollIntoView({block:'start'})}else if(t.id==='medX')edit(false);else if(t.id==='medS')post($('medT').value);else if(t.id==='medD')post('');
   else if(t.dataset.day)toggle(t.dataset.day,+t.dataset.w);else if(t.id==='mp')move(-1);else if(t.id==='mn')move(1)});
 $('medT').addEventListener('input',()=>{$('medC').textContent=$('medT').value.length+'/100'});
 const tick=()=>{const n=iso(new Date());if(n!==today){if(mon===today.slice(0,7))mon=n.slice(0,7);today=n;draw()}};
@@ -211,7 +226,7 @@ const show=()=>{$('how').innerHTML=ask?'<b>위의 파란 단추를 누르고 설
 if(navigator.standalone||matchMedia('(display-mode:standalone)').matches)$('add').hidden=true;
 $('addb').onclick=()=>{if(ask){ask.prompt();ask=null;return}if(!other&&!kakao)return show();
 const l=new URL(location.href);if(!l.searchParams.get('k'))try{l.searchParams.set('k',localStorage.getItem('eo-k')||'')}catch{}
-if(and){l.searchParams.set('icon','1');location.href='intent://'+l.host+l.pathname+l.search+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(l.href)+';end'}
+if(and){l.searchParams.set('icon','1');try{const w=localStorage.getItem('eo-own');if(w!==null)l.searchParams.set('w',w)}catch{}location.href='intent://'+l.host+l.pathname+l.search+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(l.href)+';end'}
 else{l.hash='icon';location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(l.href)}};
 const q=new URLSearchParams(location.search);if(location.hash==='#icon'||q.get('icon')){q.delete('icon');history.replaceState(null,'',location.pathname+(q.size?'?'+q:''));setTimeout(show,1200)}}
 </script>
